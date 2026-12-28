@@ -1,0 +1,19 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+const root=path.resolve(process.cwd());
+const read=p=>{const direct=path.join(root,p);if(fs.existsSync(direct))return fs.readFileSync(direct,'utf8');return fs.readFileSync(path.join(root,p.replace(/^api\//,'server/api/')),'utf8');};
+test('migration is additive and protects new data tables with RLS',()=>{const s=read('supabase/migrations/202612260001_customer_consent_public_enrollment_analytics_push.sql');for(const name of ['fid_customer_consents','fid_customer_locations','fid_public_access_events','fid_public_rate_limits','fid_push_subscriptions']){assert.match(s,new RegExp(`create table if not exists public\\.${name}`));assert.match(s,new RegExp(`alter table public\\.${name} enable row level security`));}});
+test('public registration stores separated consent purposes',()=>{const s=read('supabase/migrations/202612260001_customer_consent_public_enrollment_analytics_push.sql');for(const purpose of ['service_terms','privacy_notice','marketing','location'])assert.ok(s.includes(`'${purpose}'`));});
+test('platform analytics distinguish access events from unique subscribers',()=>{const s=read('api/platform/merchants.js');assert.match(s,/fid_platform_access_counts/);const ui=read('src/ui.jsx');assert.match(ui,/subscribers_count/);assert.match(ui,/access_count/);});
+test('server session uses HttpOnly secure cookies and refresh token',()=>{const s=read('api/_lib.js');assert.match(s,/HttpOnly/);assert.match(s,/Secure/);assert.match(s,/SameSite=Lax/);assert.match(s,/refreshSession/);});
+test('no service role key is included in frontend source',()=>{const s=read('src/main.jsx')+read('src/ui.jsx');assert.doesNotMatch(s,/service_role|SUPABASE_SERVICE_ROLE_KEY/);});
+test('push subscription requires latest explicit consent',()=>{const s=read('supabase/migrations/202612260001_customer_consent_public_enrollment_analytics_push.sql');assert.match(s,/v_push_allowed/);assert.match(s,/Notificações não autorizadas pelo cliente/);});
+test('wallet routes do not pretend to work without certificates and issuer',()=>{assert.match(read('api/wallet/apple.js'),/APPLE_SIGNER_CERT_BASE64/);assert.match(read('api/wallet/google.js'),/GOOGLE_WALLET_ISSUER_ID/);});
+test('application signup trigger and email-confirmed approval are present',()=>{const s=read('supabase/migrations/202612260001_customer_consent_public_enrollment_analytics_push.sql');assert.match(s,/fid_create_application_after_signup/);});
+
+test('referral rewards require explicit program enablement',()=>{const s=read('supabase/migrations/202612260001_customer_consent_public_enrollment_analytics_push.sql');assert.match(s,/referral_enabled boolean not null default false/);assert.match(s,/fid_set_program_referrals/);assert.match(s,/Selo por indicação/);});
+test('consent state can be queried and optional location can be revoked',()=>{const s=read('supabase/migrations/202612260001_customer_consent_public_enrollment_analytics_push.sql');assert.match(s,/fid_get_customer_consent_state/);assert.match(s,/delete from public\.fid_customer_locations where card_id=v_card\.id/);});
+test('policy versions are stored server-side and can be renewed by platform admin',()=>{const s=read('supabase/migrations/202612260001_customer_consent_public_enrollment_analytics_push.sql');assert.match(s,/create table if not exists public\.fid_policy_versions/);assert.match(s,/fid_platform_set_policy_versions/);assert.match(s,/fid_get_policy_versions/);});
+test('public access analytics migration keeps the existing aggregate RPC signature',()=>{const first=read('supabase/migrations/202612250001_public_access_analytics.sql');const next=read('supabase/migrations/202612260001_customer_consent_public_enrollment_analytics_push.sql');assert.match(first,/fid_platform_access_counts/);assert.doesNotMatch(next,/create or replace function public\.fid_platform_access_counts/);});
