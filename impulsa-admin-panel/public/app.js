@@ -13,8 +13,14 @@ async function api(path, options={}) {
   if(!res.ok) throw new Error(data.error || "Não foi possível concluir a operação.");
   return data;
 }
-function showApp(user){$("loginView").hidden=true;$("appView").hidden=false;$("adminIdentity").textContent=user?.email||"Equipe Impulsa"}
-function showLogin(){$("loginView").hidden=false;$("appView").hidden=true}
+function showApp(user){
+  $("loginView").hidden=true;
+  $("appView").hidden=false;
+  $("adminIdentity").textContent=user?.email||"Equipe Impulsa";
+  setView("overview");
+  window.scrollTo({top:0,behavior:"instant"});
+}
+function showLogin(){$("loginView").hidden=false;$("appView").hidden=true;window.scrollTo({top:0,behavior:"instant"})}
 function setView(view){
   state.view=view;
   document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.view===view));
@@ -22,16 +28,19 @@ function setView(view){
   const titles={overview:"Visão geral",merchants:"Estabelecimentos",applications:"Solicitações",finance:"Financeiro",loyalty:"Fidelidade"};
   $("pageTitle").textContent=titles[view]||"Painel";
   if(view==="finance") loadFinance();
+  window.scrollTo({top:0,behavior:"instant"});
 }
 function renderMerchants(target, list){
   if(!list?.length){target.innerHTML='<div class="empty">Nenhum estabelecimento encontrado.</div>';return}
-  target.innerHTML=`<table class="data-table"><thead><tr><th>Estabelecimento</th><th>Contato</th><th>Situação</th><th>Cadastro</th></tr></thead><tbody>${list.map(m=>`<tr><td><strong>${esc(m.name)}</strong><br><small>${esc(m.slug||"")}</small></td><td>${esc(m.email||m.phone||"—")}</td><td><span class="pill ${esc((m.status||"").toLowerCase())}">${esc(m.status||"—")}</span></td><td>${m.created_at?new Date(m.created_at).toLocaleDateString("pt-BR"):"—"}</td></tr>`).join("")}</tbody></table>`;
+  target.innerHTML=`<table class="data-table"><thead><tr><th>Estabelecimento</th><th>Contato</th><th>Clientes</th><th>Situação</th><th>Cadastro</th></tr></thead><tbody>${list.map(m=>`<tr><td><strong>${esc(m.name)}</strong><br><small>${esc(m.slug||"")}</small></td><td>${esc(m.email||m.phone||"—")}</td><td><strong>${Number(m.customers_count||0).toLocaleString("pt-BR")}</strong></td><td><span class="pill ${esc((m.status||"").toLowerCase())}">${esc(m.status||"—")}</span></td><td>${m.created_at?new Date(m.created_at).toLocaleDateString("pt-BR"):"—"}</td></tr>`).join("")}</tbody></table>`;
 }
 async function loadOverview(){
   const data=await api("/api/merchants");
   state.merchants=data.merchants||[];
   const active=state.merchants.filter(m=>m.status==="active"||m.status==="ativo").length;
+  const customers=state.merchants.reduce((total,m)=>total+Number(m.customers_count||0),0);
   $("metricMerchants").textContent=state.merchants.length;
+  $("metricCustomers").textContent=customers.toLocaleString("pt-BR");
   $("metricActive").textContent=active;
   $("metricPending").textContent=data.pending_applications ?? "—";
   renderMerchants($("recentMerchants"),state.merchants.slice(0,6));
@@ -52,9 +61,18 @@ async function boot(){
   try{const s=await api("/api/session");showApp(s.user);await loadOverview();}catch{showLogin()}
 }
 $("loginForm").addEventListener("submit",async e=>{
-  e.preventDefault();$("loginError").textContent="";
-  try{const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});showApp(r.user);await loadOverview();toast("Acesso autorizado.");}
-  catch(err){$("loginError").textContent=err.message}
+  e.preventDefault();
+  $("loginError").textContent="";
+  const button=$("loginForm").querySelector('button[type="submit"]');
+  button.disabled=true;
+  button.textContent="Entrando...";
+  try{
+    const r=await api("/api/login",{method:"POST",body:JSON.stringify({email:$("email").value,password:$("password").value})});
+    showApp(r.user);
+    await loadOverview();
+    toast("Acesso autorizado.");
+  }catch(err){$("loginError").textContent=err.message}
+  finally{button.disabled=false;button.textContent="Acessar painel"}
 });
 $("logoutBtn").addEventListener("click",async()=>{try{await api("/api/logout",{method:"POST",body:"{}"})}finally{showLogin()}});
 document.querySelectorAll(".tab").forEach(b=>b.addEventListener("click",()=>setView(b.dataset.view)));
