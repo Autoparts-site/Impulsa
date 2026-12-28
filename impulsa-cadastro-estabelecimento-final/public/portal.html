@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#102b45">
+  <meta name="description" content="Solicite acesso ao Impulsa Connect para seu estabelecimento"><title>Impulsa | Cadastro de estabelecimento</title>
+  <link rel="stylesheet" href="/styles.css"><script src="/portal.js" defer></script>
+</head>
+<body>
+  <main class="portal-shell">
+    <a class="portal-brand" href="/">IMPULSA<span>.</span></a>
+    <section class="portal-card">
+      <p class="eyebrow">IMPULSA CONNECT</p><h1>Leve a fidelidade do seu negócio para o digital.</h1>
+      <p class="muted">Preencha os dados para solicitar o acesso de proprietário. Nossa equipe analisará seu cadastro.</p>
+      <div id="portalNotice" class="portal-notice" role="status" aria-live="polite" hidden></div>
+      <form id="portalForm" class="portal-form">
+        <label>Nome do estabelecimento<input name="company_name" autocomplete="organization" maxlength="120" required placeholder="Ex.: Barbearia Central"></label>
+        <label>Seu nome completo<input name="owner_name" autocomplete="name" maxlength="120" required placeholder="Nome do responsável"></label>
+        <label>E-mail<input name="email" type="email" autocomplete="email" maxlength="254" required placeholder="voce@empresa.com"></label>
+        <label>WhatsApp / telefone<input name="phone" type="tel" autocomplete="tel" maxlength="30" required placeholder="(17) 99999-9999"></label>
+        <label>Crie uma senha<input name="password" type="password" autocomplete="new-password" minlength="12" maxlength="128" required placeholder="Mínimo de 12 caracteres"><small>Use pelo menos 12 caracteres. Guarde sua senha em local seguro.</small></label>
+        <label class="portal-consent"><input name="privacy" type="checkbox" required><span>Autorizo o uso desses dados para criar minha conta e analisar esta solicitação. Li o aviso de privacidade e entendo que posso solicitar informações sobre meus dados à Impulsa.</span></label>
+        <button class="primary full" type="submit">Enviar solicitação</button>
+      </form>
+      <p class="portal-foot">Já possui cadastro? <a href="/">Voltar para entrar</a></p>
+    </section>
+    <p class="portal-caption">IMPULSA CONNECT · GESTÃO DE FIDELIDADE</p>
+  </main>
+</body>
+</html>

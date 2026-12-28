@@ -1,0 +1,22 @@
+IMPULSA CONNECT — CORREÇÃO DO CADASTRO DE ESTABELECIMENTOS
+
+Arquivos para substituir/adicionar dentro de impulsa-admin-panel:
+
+SUBSTITUIR:
+- api/[route].js
+- public/app.js
+- public/index.html
+- public/styles.css
+
+ADICIONAR:
+- public/portal.html
+- public/portal.js
+
+Não há migração SQL necessária nesta correção: o banco Impulsa Connect já possui o gatilho privado que registra a solicitação no cadastro do usuário, a função administrativa de listagem e a função protegida de aprovação/rejeição. A correção conecta a API e as telas a essas funções existentes.
+
+Importante:
+- Não substitua vercel.json.
+- Não altere nenhum outro projeto Vercel ou Supabase.
+- Depois de publicar os arquivos no repositório Autoparts-site/Impulsa, branch main, aguarde o deploy do projeto impulsa-admin-panel.
+- Faça o primeiro teste com um e-mail novo, pois o Supabase Auth não permite cadastrar novamente um e-mail já utilizado.
+- O responsável precisa confirmar o e-mail antes de a equipe aprovar a solicitação.
