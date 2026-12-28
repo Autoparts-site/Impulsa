@@ -1,0 +1,2 @@
+import { json, method, requireUser, validUuid, safeError } from '../_lib.js';
+export default async function handler(req,res){if(!method(req,res,'GET'))return;try{const id=req.query?.merchant_id;if(!validUuid(id))return json(res,400,{error:'Estabelecimento inválido.'});const {client}=await requireUser(req,res);const {data,error}=await client.rpc('fid_get_merchant_dashboard',{p_merchant_id:id});if(error)throw error;return json(res,200,{dashboard:data});}catch(e){return json(res,e.status||403,{error:safeError(e)});}}

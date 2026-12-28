@@ -1,0 +1,29 @@
+{
+  "name": "impulsa-connect",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview",
+    "test": "node --test",
+    "check": "node tests/check-api.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.57.4",
+    "googleapis": "144.0.0",
+    "lucide-react": "0.468.0",
+    "passkit-generator": "3.4.0",
+    "qrcode": "1.5.4",
+    "react": "19.1.1",
+    "react-dom": "19.1.1",
+    "vite": "6.4.1",
+    "web-push": "3.6.7",
+    "jsonwebtoken": "9.0.2",
+    "nodemailer": "6.10.1"
+  }
+}

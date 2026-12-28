@@ -1,0 +1,2 @@
+import { json, method, supabaseAnon } from '../_lib.js';
+export default async function handler(req,res){if(!method(req,res,'GET'))return;try{const token=String(req.query?.token||'');if(!/^[0-9a-f]{48}$/.test(token))return json(res,400,{error:'Cartão inválido.'});const {data,error}=await supabaseAnon().rpc('fid_public_card_view',{p_token:token});if(error||!data)return json(res,404,{error:'Cartão não encontrado.'});return json(res,200,{card:data});}catch{return json(res,500,{error:'Não foi possível carregar o cartão.'});}}
