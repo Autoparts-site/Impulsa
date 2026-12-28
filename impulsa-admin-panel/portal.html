@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Solicitar acesso | Impulsa</title><link rel="stylesheet" href="/styles.css"></head>
+<body><main class="shell"><section class="login-layout"><div class="brand-panel"><div class="brand-mark">I<span>.</span></div><p class="eyebrow">IMPULSA CONNECT</p><h1>Seu estabelecimento pode fidelizar mais clientes.</h1><p class="muted">Solicite acesso à plataforma. A equipe Impulsa analisará seu cadastro.</p></div>
+<form id="signup" class="login-card"><p class="eyebrow">CADASTRO DE EMPRESA</p><h2>Solicitar acesso</h2><p class="muted">Este cadastro é para proprietários de estabelecimentos. Clientes finais não precisam criar conta.</p>
+<label>Nome do estabelecimento<input name="company_name" required maxlength="120"></label><label>Nome do proprietário<input name="owner_name" required maxlength="120"></label><label>E-mail<input name="email" type="email" required></label><label>Telefone<input name="phone" type="tel" required></label><label>Senha (mínimo 12 caracteres)<input name="password" type="password" minlength="12" required></label><button class="primary full">Enviar solicitação</button><p id="msg" class="error" role="status"></p><a class="subtle-link" href="/">Voltar ao login</a></form></section></main>
+<script>
+const f=document.getElementById("signup"),m=document.getElementById("msg");
+f.addEventListener("submit",async e=>{e.preventDefault();m.textContent="Enviando...";const d=Object.fromEntries(new FormData(f));try{const r=await fetch("/api/portal-signup",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});const j=await r.json();if(!r.ok)throw Error(j.error||"Não foi possível enviar.");m.textContent=j.message||"Solicitação enviada.";f.reset()}catch(x){m.textContent=x.message}});
+</script></body></html>

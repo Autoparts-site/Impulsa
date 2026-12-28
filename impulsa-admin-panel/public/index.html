@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#102b45">
+  <meta name="description" content="Painel administrativo Impulsa Connect">
+  <title>Impulsa | Painel administrativo</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <main class="shell">
+    <section id="loginView" class="login-layout">
+      <div class="brand-panel">
+        <div class="brand-mark">I<span>.</span></div>
+        <p class="eyebrow">IMPULSA CONNECT</p>
+        <h1>Fidelidade que aproxima. Gestão que impulsiona.</h1>
+        <p class="muted">Central administrativa da plataforma.</p>
+        <div class="brand-foot">PAINEL ADMINISTRATIVO · ACESSO RESTRITO</div>
+      </div>
+      <form id="loginForm" class="login-card">
+        <p class="eyebrow">ÁREA RESTRITA</p>
+        <h2>Entrar no painel</h2>
+        <p class="muted">Use as credenciais da equipe Impulsa.</p>
+        <label>E-mail<input id="email" type="email" autocomplete="username" required></label>
+        <label>Senha<input id="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary full" type="submit">Acessar painel</button>
+        <p id="loginError" class="error" role="alert"></p>
+        <a class="subtle-link" href="/portal">É proprietário de um estabelecimento? Solicite acesso</a>
+        <a class="subtle-link" href="/recover.html">Esqueci minha senha</a>
+      </form>
+    </section>
+
+    <section id="appView" hidden>
+      <header class="topbar">
+        <a class="brand-inline" href="/">IMPULSA<span>.</span></a>
+        <div class="top-actions"><span id="adminIdentity" class="identity"></span><button id="logoutBtn" class="quiet">Sair</button></div>
+      </header>
+      <nav class="tabs" aria-label="Navegação principal">
+        <button class="tab active" data-view="overview">Visão geral</button>
+        <button class="tab" data-view="merchants">Estabelecimentos</button>
+        <button class="tab" data-view="applications">Solicitações</button>
+        <button class="tab" data-view="finance">Financeiro</button>
+        <button class="tab" data-view="loyalty">Fidelidade</button>
+      </nav>
+      <div class="page-heading"><div><p class="eyebrow">CENTRAL DE OPERAÇÕES</p><h1 id="pageTitle">Visão geral</h1></div><button id="refreshBtn" class="quiet">Atualizar dados</button></div>
+      <section id="overviewView" class="view">
+        <div class="metric-grid">
+          <article class="metric"><span>Estabelecimentos</span><strong id="metricMerchants">—</strong><small>Na plataforma</small></article>
+          <article class="metric"><span>Ativos</span><strong id="metricActive">—</strong><small>Com acesso liberado</small></article>
+          <article class="metric"><span>Solicitações</span><strong id="metricPending">—</strong><small>Aguardando análise</small></article>
+          <article class="metric"><span>Recebido no mês</span><strong id="metricRevenue">R$ —</strong><small>Pagamentos confirmados</small></article>
+        </div>
+        <article class="panel"><div class="panel-head"><div><h2>Estabelecimentos recentes</h2><p>Resumo operacional da plataforma</p></div></div><div id="recentMerchants" class="table-wrap"></div></article>
+      </section>
+      <section id="merchantsView" class="view" hidden>
+        <article class="panel"><div class="panel-head"><div><h2>Estabelecimentos</h2><p>Cadastro, situação e identidade visual</p></div></div><div id="merchantList" class="table-wrap"></div></article>
+      </section>
+      <section id="applicationsView" class="view" hidden>
+        <article class="panel"><div class="panel-head"><div><h2>Solicitações de cadastro</h2><p>Analise e aprove proprietários de estabelecimentos</p></div></div><div id="applicationList" class="empty">A consulta de solicitações será conectada ao fluxo de aprovação do banco.</div></article>
+      </section>
+      <section id="financeView" class="view" hidden>
+        <div class="metric-grid">
+          <article class="metric"><span>Total recebido</span><strong id="financeTotal">R$ 0,00</strong><small>Pagamentos confirmados</small></article>
+          <article class="metric"><span>Pagos no mês</span><strong id="financePaid">0</strong><small>Estabelecimentos</small></article>
+          <article class="metric"><span>Pendentes</span><strong id="financePending">0</strong><small>Mensalidades em aberto</small></article>
+          <article class="metric"><span>Suspensos</span><strong id="financeSuspended">0</strong><small>Acesso temporariamente bloqueado</small></article>
+        </div>
+        <article class="panel"><div class="panel-head"><div><h2>Controle financeiro</h2><p>Confirmação manual de pagamentos e histórico mensal</p></div></div><div id="financeList" class="table-wrap"></div></article>
+      </section>
+      <section id="loyaltyView" class="view" hidden>
+        <article class="panel"><div class="panel-head"><div><h2>Operação de fidelidade</h2><p>Programas, clientes, cartões, selos e recompensas por estabelecimento</p></div></div><p class="notice">A gestão detalhada da operação é disponibilizada no contexto autenticado de cada estabelecimento. O painel central não deve expor dados de clientes entre empresas.</p></article>
+      </section>
+    </section>
+  </main>
+</body>
+</html>

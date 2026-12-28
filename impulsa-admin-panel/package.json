@@ -1,0 +1,17 @@
+{
+  "name": "impulsa-admin-panel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Painel administrativo multiestabelecimento da Impulsa Connect",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "dev": "vercel dev",
+    "start": "vercel dev",
+    "test": "node --test",
+    "check": "node --check api/[route].js && node --check public/app.js"
+  },
+  "dependencies": {},
+  "devDependencies": {
+    "vercel": "latest"
+  }
+}
