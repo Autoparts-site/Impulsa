@@ -1,2 +1,0 @@
-import { json, method, requireOrigin, supabaseAnon } from '../_lib.js';
-export default async function handler(req,res){if(!method(req,res,'POST')||!requireOrigin(req,res))return;try{const token=String(req.body?.card_token||'');if(!/^[0-9a-f]{48}$/.test(token))return json(res,400,{error:'Cartão inválido.'});const {data,error}=await supabaseAnon().rpc('fid_public_create_referral_code',{p_card_token:token});if(error)throw error;return json(res,200,{referral:data});}catch{return json(res,400,{error:'Não foi possível gerar o link de indicação.'});}}

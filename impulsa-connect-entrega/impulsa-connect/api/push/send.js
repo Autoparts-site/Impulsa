@@ -1,3 +1,0 @@
-import { json, method, requireOrigin, requireUser, validUuid, safeError } from '../_lib.js';
-import { notifyMerchant } from '../_push.js';
-export default async function handler(req,res){if(!method(req,res,'POST')||!requireOrigin(req,res))return;try{const {merchant_id,title,body,url='/'}=req.body||{};if(!validUuid(merchant_id)||typeof title!=='string'||title.trim().length<2||typeof body!=='string'||body.length>240)return json(res,400,{error:'Mensagem inválida.'});const {client}=await requireUser(req,res);const result=await notifyMerchant(client,merchant_id,title.trim(),body.trim(),url);return json(res,200,result);}catch(e){return json(res,e.status||400,{error:safeError(e,'Falha ao enviar notificações.')});}}
