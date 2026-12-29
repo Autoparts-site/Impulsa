@@ -73,16 +73,41 @@ export default async function handler(req,res){
     if(name==="finance-summary"&&req.method==="GET"){
       const s=await requireAdmin(req);let total=0,paid=0,pending=0,suspended=0;const merchants=[];
       const list=await sb("/rest/v1/rpc/fid_platform_list_merchants",{method:"POST",token:s.token,body:{}});
+      const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit"}).formatToParts(new Date());
+      const year=parts.find(x=>x.type==="year").value,monthNumber=parts.find(x=>x.type==="month").value;
+      const currentMonth=`${year}-${monthNumber}`;
       for(const m of (Array.isArray(list)?list:[])){
-        let payments=[];try{payments=await sb(`/rest/v1/rpc/fid_platform_list_payments`,{method:"POST",token:s.token,body:{p_merchant_id:m.id}})}catch{}
+        let payments=[];try{payments=await sb("/rest/v1/rpc/fid_platform_list_payments",{method:"POST",token:s.token,body:{p_merchant_id:m.id}})}catch{}
         if(!Array.isArray(payments))payments=payments?.payments||payments?.data||[];
-        const month=new Date().toISOString().slice(0,7);const current=payments.find(p=>String(p.period_month||"").slice(0,7)===month);
-        const amount=Number(current?.amount??m.billing_amount??0);const isPaid=Boolean(current?.paid);
-        if(isPaid){total+=amount;paid++}else if(amount>0)pending++;
-        const isSuspended=String(m.status||"").toLowerCase()==="suspended"||String(m.status||"").toLowerCase()==="suspenso";if(isSuspended)suspended++;
-        merchants.push({id:m.id,name:m.name,billing_amount:amount,due_day:15,paid:isPaid,suspended:isSuspended,last_payment:current?.paid_at?new Date(current.paid_at).toLocaleDateString("pt-BR"):"—"});
+        const current=payments.find(p=>String(p.period_month||"").slice(0,7)===currentMonth);
+        const subscription=m.subscription&&typeof m.subscription==="object"?m.subscription:{};
+        const amount=Number(current?.amount??subscription.billing_amount??0);
+        const isPaid=Boolean(current?.paid);
+        if(isPaid){total+=Number(current?.amount||0);paid++}else if(amount>0)pending++;
+        const status=String(subscription.status||m.status||"").toLowerCase();
+        const isSuspended=Boolean(subscription.access_suspended||subscription.manual_access_suspended)||["suspended","suspenso","past_due","inadimplente"].includes(status);
+        if(isSuspended)suspended++;
+        merchants.push({id:m.id,name:m.name,status:m.status||subscription.status||"",billing_amount:amount,due_day:Number(subscription.billing_due_day||15),paid:isPaid,suspended:isSuspended,manual_suspended:Boolean(subscription.manual_access_suspended),last_payment:current?.paid_at?new Date(current.paid_at).toLocaleDateString("pt-BR"):"—",current_period:currentMonth+"-01",history:payments.slice(0,12).map(p=>({period_month:p.period_month,amount:Number(p.amount||0),paid:Boolean(p.paid),due_date:p.due_date||null,paid_at:p.paid_at||null,notes:p.notes||""}))});
       }
-      return json(res,200,{total_received:total,paid_count:paid,pending_count:pending,suspended_count:suspended,merchants});
+      return json(res,200,{period:currentMonth, total_received:total,paid_count:paid,pending_count:pending,suspended_count:suspended,merchants});
+    }
+    if(name==="payment-set"&&req.method==="POST"){
+      const s=await requireAdmin(req);const b=await body(req);
+      const merchantId=String(b.merchant_id||"");
+      const period=String(b.period_month||"");
+      const amount=Number(b.amount);
+      if(!merchantId||!/^[0-9a-f-]{36}$/i.test(merchantId)||!/^[0-9]{4}-[0-9]{2}-01$/.test(period)||!Number.isFinite(amount)||amount<0||amount>1000000||typeof b.paid!=="boolean")return json(res,400,{error:"Confira estabelecimento, competência, valor e situação do pagamento."});
+      const notes=String(b.notes||"").slice(0,1000);
+      const result=await sb("/rest/v1/rpc/fid_platform_set_payment",{method:"POST",token:s.token,body:{p_merchant_id:merchantId,p_period_month:period,p_amount:amount,p_paid:b.paid,p_suspend_access:false,p_notes:notes||null}});
+      return json(res,200,{ok:true,payment_id:result||null,message:b.paid?"Pagamento confirmado.":"Mensalidade salva como pendente."});
+    }
+    if(name==="merchant-access"&&req.method==="POST"){
+      const s=await requireAdmin(req);const b=await body(req);
+      const merchantId=String(b.merchant_id||"");
+      if(!merchantId||!/^[0-9a-f-]{36}$/i.test(merchantId)||typeof b.suspended!=="boolean")return json(res,400,{error:"Estabelecimento ou ação de acesso inválida."});
+      const notes=String(b.notes||"").slice(0,1000);
+      const result=await sb("/rest/v1/rpc/fid_platform_set_merchant_access",{method:"POST",token:s.token,body:{p_merchant_id:merchantId,p_suspended:b.suspended,p_notes:notes||null}});
+      return json(res,200,{ok:true,access_id:result||null,message:b.suspended?"Acesso suspenso.":"Solicitação de reativação processada. Se houver mensalidade vencida, o sistema manterá o bloqueio até a regularização."});
     }
     if(name==="recover"&&req.method==="POST"){
       const b=await body(req);if(!b.email)return json(res,400,{error:"Informe o e-mail."});
