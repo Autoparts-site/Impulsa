@@ -30,12 +30,21 @@ export default async function handler(req,res){
       const b=await body(req);if(!b.email||!b.password)return json(res,400,{error:"Informe e-mail e senha."});
       const session=await sb("/auth/v1/token?grant_type=password",{method:"POST",body:{email:b.email,password:b.password}});
       const user=await sb("/auth/v1/user",{token:session.access_token});
-      await sb("/rest/v1/rpc/fid_platform_list_merchants",{method:"POST",token:session.access_token,body:{}});
+      let role="admin",merchants=[];
+      try{await sb("/rest/v1/rpc/fid_platform_list_merchants",{method:"POST",token:session.access_token,body:{}})}
+      catch{
+        role="merchant";
+        const context=await sb("/rest/v1/rpc/fid_my_merchant_context",{method:"POST",token:session.access_token,body:{}});
+        merchants=Array.isArray(context)?context:[];
+        if(!merchants.length)throw Object.assign(new Error("A conta ainda não possui acesso ativo a um estabelecimento. Aguarde a aprovação da solicitação."),{status:403});
+      }
       setCookie(res,COOKIE,session.access_token);setCookie(res,CSRF,crypto.randomUUID(),{maxAge:MAX_AGE});
-      return json(res,200,{user:{id:user.id,email:user.email}});
+      return json(res,200,{user:{id:user.id,email:user.email},role,merchants});
     }
     if(name==="session"&&req.method==="GET"){
-      const s=await requireAdmin(req);return json(res,200,{user:{id:s.user.id,email:s.user.email}});
+      const s=await auth(req);
+      try{await sb("/rest/v1/rpc/fid_platform_list_merchants",{method:"POST",token:s.token,body:{}});return json(res,200,{user:{id:s.user.id,email:s.user.email},role:"admin"})}
+      catch{const context=await sb("/rest/v1/rpc/fid_my_merchant_context",{method:"POST",token:s.token,body:{}});const merchants=Array.isArray(context)?context:[];if(!merchants.length)return json(res,403,{error:"A conta não possui acesso ativo a um estabelecimento."});return json(res,200,{user:{id:s.user.id,email:s.user.email},role:"merchant",merchants})}
     }
     if(name==="logout"&&req.method==="POST"){
       const c=cookies(req);if(c[COOKIE])await sb("/auth/v1/logout",{method:"POST",token:c[COOKIE]}).catch(()=>{});
@@ -77,7 +86,8 @@ export default async function handler(req,res){
     }
     if(name==="recover"&&req.method==="POST"){
       const b=await body(req);if(!b.email)return json(res,400,{error:"Informe o e-mail."});
-      await sb("/auth/v1/recover",{method:"POST",body:{email:b.email,gotrue_meta_security:{}}});return json(res,200,{ok:true});
+      const appOrigin=ORIGIN||new URL(req.url,`https://${req.headers.host}`).origin;
+      await sb(`/auth/v1/recover?redirect_to=${encodeURIComponent(appOrigin+"/recover")}`,{method:"POST",body:{email:String(b.email).trim().toLowerCase(),gotrue_meta_security:{}}});return json(res,200,{ok:true});
     }
     if(name==="portal-signup"&&req.method==="POST"){
       const b=await body(req);
@@ -86,6 +96,35 @@ export default async function handler(req,res){
       const created=await sb("/auth/v1/signup",{method:"POST",body:{email,password,data:{company_name:company,owner_name:owner,phone}}});
       if(!created?.user?.id&&!created?.id)return json(res,400,{error:"Não foi possível iniciar o cadastro. Confira os dados e tente novamente."});
       return json(res,200,{ok:true,message:"Cadastro iniciado. Confirme o e-mail enviado para concluir sua solicitação. Depois da confirmação, a equipe Impulsa analisará seu cadastro."});
+    }
+    if(name==="password-update"&&req.method==="POST"){
+      const b=await body(req);const token=String(b.access_token||""),password=String(b.password||"");
+      if(token.length<20||password.length<12||password.length>128)return json(res,400,{error:"O link expirou ou a senha não atende aos requisitos. Solicite outro link e use uma senha de pelo menos 12 caracteres."});
+      await sb("/auth/v1/user",{method:"PUT",token,body:{password}});
+      return json(res,200,{ok:true,message:"Senha atualizada. Você já pode entrar com a nova senha."});
+    }
+    if(name==="merchant-context"&&req.method==="GET"){
+      const s=await auth(req);const context=await sb("/rest/v1/rpc/fid_my_merchant_context",{method:"POST",token:s.token,body:{}});
+      return json(res,200,{merchants:Array.isArray(context)?context:[]});
+    }
+    if(name==="merchant-dashboard"&&req.method==="GET"){
+      const s=await auth(req);const merchantId=new URL(req.url,`https://${req.headers.host}`).searchParams.get("merchant_id");
+      if(!merchantId)return json(res,400,{error:"Estabelecimento não informado."});
+      const dashboard=await sb("/rest/v1/rpc/fid_get_merchant_dashboard",{method:"POST",token:s.token,body:{p_merchant_id:merchantId}});
+      const programs=await sb("/rest/v1/rpc/fid_list_merchant_programs",{method:"POST",token:s.token,body:{p_merchant_id:merchantId}});
+      return json(res,200,{dashboard,programs:Array.isArray(programs)?programs:[]});
+    }
+    if(name==="customer-search"&&req.method==="POST"){
+      const s=await auth(req);const b=await body(req);
+      if(!b.merchant_id||String(b.search||"").trim().length<2)return json(res,400,{error:"Informe o estabelecimento e pelo menos 2 caracteres para buscar."});
+      const customers=await sb("/rest/v1/rpc/fid_staff_find_customer",{method:"POST",token:s.token,body:{p_merchant_id:b.merchant_id,p_search:String(b.search).trim()}});
+      return json(res,200,{customers:Array.isArray(customers)?customers:[]});
+    }
+    if(name==="issue-stamp"&&req.method==="POST"){
+      const s=await auth(req);const b=await body(req);
+      if(!b.card_id)return json(res,400,{error:"Cartão não informado."});
+      await sb("/rest/v1/rpc/fid_issue_stamps",{method:"POST",token:s.token,body:{p_card_id:b.card_id,p_description:"Selo concedido pelo estabelecimento",p_source_reference:"merchant-panel"}});
+      return json(res,200,{ok:true});
     }
     if(name==="merchant-logo"&&req.method==="POST"){
       const s=await requireAdmin(req);const b=await body(req);
