@@ -24,7 +24,7 @@ export default async function handler(req,res){
   if(!originOk(req))return json(res,403,{error:"Origem não autorizada."});
   const name=route(req);
   // Cadastro público: a validação estrita de Origin acima protege a rota sem exigir cookie CSRF prévio.
-  if(!csrfOk(req)&&name!=="portal-signup")return json(res,403,{error:"Validação CSRF não autorizada."});
+  if(!csrfOk(req)&&!["portal-signup","recover","password-update"].includes(name))return json(res,403,{error:"Validação CSRF não autorizada."});
   try{
     if(name==="login"&&req.method==="POST"){
       const b=await body(req);if(!b.email||!b.password)return json(res,400,{error:"Informe e-mail e senha."});
