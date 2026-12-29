@@ -19,6 +19,10 @@
       "destination": "/recover.html"
     },
     {
+      "source": "/merchant",
+      "destination": "/merchant.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
