@@ -85,10 +85,15 @@ export default async function handler(req,res){
         const isPaid=Boolean(current?.paid);
         if(isPaid){total+=Number(current?.amount||0);paid++}else if(current&&amount>0)pending++;
         const status=String(subscription.status||m.status||"").toLowerCase();
-        const todayParts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const day=Number(todayParts.find(x=>x.type==="day").value);let suggestedPeriod=currentMonth+"-01";if(!current&&day>15){const next=new Date(Number(year),Number(monthNumber),1);suggestedPeriod=next.getFullYear()+"-"+String(next.getMonth()+1).padStart(2,"0")+"-01";}
-        const isSuspended=Boolean(subscription.access_suspended||subscription.manual_access_suspended)||["suspended","suspenso","past_due","inadimplente"].includes(status);
+        const todayParts=new Intl.DateTimeFormat("en-CA",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());const todayIso=todayParts.filter(x=>["year","month","day"].includes(x.type)).map(x=>x.value).join("-");
+        const day=Number(todayParts.find(x=>x.type==="day").value);let suggestedPeriod=currentMonth+"-01";if(!current&&day>15){const next=new Date(Number(year),Number(monthNumber),1);suggestedPeriod=next.getFullYear()+"-"+String(next.getMonth()+1).padStart(2,"0")+"-01";}
+        const dueDay=Number(subscription.billing_due_day||15);
+        const currentDueDate=current?.due_date||currentMonth+"-"+String(dueDay).padStart(2,"0");
+        const overduePayment=payments.some(p=>!p.paid&&Number(p.amount||0)>0&&String(p.due_date||String(p.period_month||"").slice(0,7)+"-15").slice(0,10)<todayIso);
+        const subscriptionOverdue=["active","past_due"].includes(status)&&Number(subscription.billing_amount||0)>0&&todayIso>currentDueDate&&!isPaid;
+        const isSuspended=Boolean(subscription.access_suspended||subscription.manual_access_suspended)||["suspended","suspenso","cancelled"].includes(status)||overduePayment||subscriptionOverdue;
         if(isSuspended)suspended++;
-        merchants.push({id:m.id,name:m.name,status:m.status||subscription.status||"",billing_amount:amount,due_day:Number(subscription.billing_due_day||15),paid:isPaid,suspended:isSuspended,manual_suspended:Boolean(subscription.manual_access_suspended),has_current_payment:Boolean(current),suggested_period:suggestedPeriod,last_payment:current?.paid_at?new Date(current.paid_at).toLocaleDateString("pt-BR"):"—",current_period:currentMonth+"-01",history:payments.slice(0,12).map(p=>({period_month:p.period_month,amount:Number(p.amount||0),paid:Boolean(p.paid),due_date:p.due_date||null,paid_at:p.paid_at||null,notes:p.notes||""}))});
+        merchants.push({id:m.id,name:m.name,status:m.status||subscription.status||"",billing_amount:amount,due_day:dueDay,paid:isPaid,suspended:isSuspended,manual_suspended:Boolean(subscription.manual_access_suspended),has_current_payment:Boolean(current),suggested_period:suggestedPeriod,last_payment:current?.paid_at?new Date(current.paid_at).toLocaleDateString("pt-BR"):"—",current_period:currentMonth+"-01",history:payments.slice(0,12).map(p=>({period_month:p.period_month,amount:Number(p.amount||0),paid:Boolean(p.paid),due_date:p.due_date||null,paid_at:p.paid_at||null,notes:p.notes||""}))});
       }
       return json(res,200,{period:currentMonth, total_received:total,paid_count:paid,pending_count:pending,suspended_count:suspended,merchants});
     }
@@ -139,6 +144,34 @@ export default async function handler(req,res){
       const dashboard=await sb("/rest/v1/rpc/fid_get_merchant_dashboard",{method:"POST",token:s.token,body:{p_merchant_id:merchantId}});
       const programs=await sb("/rest/v1/rpc/fid_list_merchant_programs",{method:"POST",token:s.token,body:{p_merchant_id:merchantId}});
       return json(res,200,{dashboard,programs:Array.isArray(programs)?programs:[]});
+    }
+    if(name==="program-create"&&req.method==="POST"){
+      const s=await auth(req);const b=await body(req);
+      const merchantId=String(b.merchant_id||""),programName=String(b.name||"").trim(),stamps=Number(b.stamps_required),reward=String(b.reward_description||"").trim();
+      if(!/^[0-9a-f-]{36}$/i.test(merchantId)||programName.length<2||programName.length>120||!Number.isInteger(stamps)||stamps<2||stamps>100||reward.length>500)return json(res,400,{error:"Confira nome, quantidade de selos (2 a 100) e recompensa."});
+      const id=await sb("/rest/v1/rpc/fid_create_program",{method:"POST",token:s.token,body:{p_merchant_id:merchantId,p_name:programName,p_stamps_required:stamps,p_reward_description:reward||null}});
+      return json(res,200,{ok:true,program_id:id});
+    }
+    if(name==="program-update"&&req.method==="POST"){
+      const s=await auth(req);const b=await body(req);
+      const programId=String(b.program_id||""),programName=String(b.name||"").trim(),stamps=Number(b.stamps_required),reward=String(b.reward_description||"").trim();
+      if(!/^[0-9a-f-]{36}$/i.test(programId)||programName.length<2||programName.length>120||!Number.isInteger(stamps)||stamps<2||stamps>100||typeof b.active!=="boolean"||reward.length>500)return json(res,400,{error:"Confira os dados do programa."});
+      await sb("/rest/v1/rpc/fid_update_program",{method:"POST",token:s.token,body:{p_program_id:programId,p_name:programName,p_stamps_required:stamps,p_reward_description:reward||null,p_active:b.active}});
+      return json(res,200,{ok:true});
+    }
+    if(name==="reward-create"&&req.method==="POST"){
+      const s=await auth(req);const b=await body(req);
+      const merchantId=String(b.merchant_id||""),programId=String(b.program_id||""),rewardName=String(b.name||"").trim(),description=String(b.description||"").trim(),cost=Number(b.stamps_cost);
+      if(!/^[0-9a-f-]{36}$/i.test(merchantId)||!/^[0-9a-f-]{36}$/i.test(programId)||rewardName.length<2||rewardName.length>120||description.length>500||!Number.isInteger(cost)||cost<1||cost>100)return json(res,400,{error:"Confira nome, descrição e custo em selos (1 a 100)."});
+      const id=await sb("/rest/v1/rpc/fid_create_reward",{method:"POST",token:s.token,body:{p_merchant_id:merchantId,p_program_id:programId,p_name:rewardName,p_description:description||null,p_stamps_cost:cost}});
+      return json(res,200,{ok:true,reward_id:id});
+    }
+    if(name==="customer-register"&&req.method==="POST"){
+      const s=await auth(req);const b=await body(req);
+      const merchantId=String(b.merchant_id||""),programId=String(b.program_id||""),fullName=String(b.full_name||"").trim(),phone=String(b.phone||"").trim();
+      if(!/^[0-9a-f-]{36}$/i.test(merchantId)||!/^[0-9a-f-]{36}$/i.test(programId)||fullName.length<2||fullName.length>120||phone.length>30)return json(res,400,{error:"Confira estabelecimento, programa, nome e telefone."});
+      const id=await sb("/rest/v1/rpc/fid_register_customer_card",{method:"POST",token:s.token,body:{p_merchant_id:merchantId,p_program_id:programId,p_full_name:fullName,p_phone:phone||null}});
+      return json(res,200,{ok:true,card_id:id});
     }
     if(name==="customer-search"&&req.method==="POST"){
       const s=await auth(req);const b=await body(req);
